@@ -6,4 +6,8 @@ __pycache__/
 data/chroma/
 data/security.log
 images
-tests
+tests/
+frontend/node_modules/
+frontend/.next/
+.next/
+node_modules/
