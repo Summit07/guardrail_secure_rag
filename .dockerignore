@@ -1,0 +1,24 @@
+# Version Control & OS
+.git
+.gitignore
+.DS_Store
+
+# Python Cache & Virtual Environments
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+.venv/
+backend/venv/
+
+# Node & Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/bun.lock
+
+# Test artifacts
+tests/
+
+# Local logs & database temporary files
+*.log
