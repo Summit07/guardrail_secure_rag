@@ -1,3 +1,13 @@
+import sys
+from pathlib import Path
+
+# Ensure backend directory and root directory are in sys.path
+BACKEND_DIR = Path(__file__).resolve().parent
+ROOT_DIR = BACKEND_DIR.parent
+for _p in (str(BACKEND_DIR), str(ROOT_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from config import (

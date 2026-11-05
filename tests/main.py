@@ -1,13 +1,23 @@
 """
-Root application entrypoint delegating to main while preserving full backward compatibility.
+Root application entrypoint delegating to backend.main while preserving full backward compatibility.
 All original symbols, functions, endpoints, and variables remain directly importable from this module.
 """
 import os
 import re
+import sys
 import time
 import hashlib
 from pathlib import Path
 from typing import Optional
+
+# Ensure backend directory and root directory are in sys.path
+CURRENT_DIR = Path(__file__).resolve().parent
+ROOT_DIR = CURRENT_DIR.parent
+BACKEND_DIR = ROOT_DIR / "backend"
+
+for _p in (str(BACKEND_DIR), str(ROOT_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 # Configuration & Clients
 from config import (
@@ -76,8 +86,8 @@ from routers.rag import ask_question
 from routers.health import health, root
 
 # FastAPI Main Application
-from tests.main import app
+from backend.main import app
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("backend.main:app", host="127.0.0.1", port=8000, reload=True)
