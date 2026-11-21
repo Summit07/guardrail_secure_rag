@@ -1,4 +1,5 @@
 from typing import Tuple, List, Dict, Any
+import os
 from fastapi import HTTPException
 from core.security_patterns import (
     PROMPT_INJECTION_PATTERNS,
@@ -8,7 +9,7 @@ from core.security_patterns import (
     scan_patterns
 )
 from core.logger import security_log
-from config import client
+from config import client, OPENAI_API_KEY, is_valid_openai_key
 
 
 # ============================================================
@@ -126,14 +127,19 @@ def scan_document(text: str) -> Tuple[bool, str]:
 
 
 # ============================================================
-# OPENAI MODERATION
+# CONTENT MODERATION
 # ============================================================
 def moderation_check(text: str) -> bool:
     """
-    Calls OpenAI content moderation endpoint to verify content safety.
-    Fails closed on error.
-    Preserves exact logic from original main.py.
+    Calls OpenAI content moderation endpoint to verify content safety if key exists.
+    If OPENAI_API_KEY is not configured (e.g. running in Groq-only mode), gracefully
+    skips external moderation check so the application remains fully functional.
     """
+    api_key = os.getenv("OPENAI_API_KEY") or OPENAI_API_KEY
+    if not is_valid_openai_key(api_key):
+        # OpenAI key not configured; allow query so Groq primary LLM mode works seamlessly
+        return True
+
     try:
         result = client.moderations.create(
             model="omni-moderation-latest",
@@ -151,7 +157,7 @@ def moderation_check(text: str) -> bool:
             "MODERATION_ERROR",
             str(error)
         )
-        # Fail closed for this demo.
+        # Fail closed on active API error
         return False
 
 
@@ -248,4 +254,3 @@ def validate_output(answer: str) -> Tuple[bool, str]:
         )
 
     return True, answer
-

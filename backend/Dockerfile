@@ -22,7 +22,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy backend source code and initial data
 COPY backend/ /app/backend/
 COPY data/ /app/data/
-COPY main.py /app/main.py
 
 # Create non-root user for container security
 RUN useradd -m -u 1000 appuser && \

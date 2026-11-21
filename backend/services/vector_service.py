@@ -1,35 +1,31 @@
+from typing import List, Dict, Any
 import hashlib
-from typing import List, Dict, Any, Tuple
-import chromadb
-from fastapi import HTTPException
-from config import CHROMA_DIR, EMBEDDING_MODEL, client
+from langchain_core.documents import Document
+from langchain_rag.embeddings import compute_langchain_embedding
+from langchain_rag.vectorstore import (
+    get_langchain_vectorstore,
+    add_documents_to_vectorstore,
+    list_indexed_documents as lc_list_documents,
+    delete_document_by_filename as lc_delete_document,
+    clear_all_documents as lc_clear_documents,
+    get_collection_count
+)
 
-# ============================================================
-# CHROMADB PERSISTENT CLIENT & COLLECTION
-# ============================================================
-chroma_client = chromadb.PersistentClient(path=str(CHROMA_DIR))
-collection = chroma_client.get_or_create_collection(name="secure_rag_documents")
+# Exposed for backward compatibility with root health check
+class _CollectionProxy:
+    """Proxy object preserving collection.count() interface."""
+    def count(self) -> int:
+        return get_collection_count()
+
+collection = _CollectionProxy()
+chroma_client = None  # Managed internally by LangChain Chroma
 
 
-# ============================================================
-# EMBEDDING GENERATION
-# ============================================================
 def create_embedding(text: str) -> List[float]:
     """
-    Generates embedding vectors using OpenAI Embedding Model.
-    Preserves original implementation logic.
+    Computes embedding using LangChain OpenAIEmbeddings.
     """
-    try:
-        response = client.embeddings.create(
-            model=EMBEDDING_MODEL,
-            input=text
-        )
-        return response.data[0].embedding
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"OpenAI embedding generation failed: {str(e)}"
-        )
+    return compute_langchain_embedding(text)
 
 
 def add_document_chunks(
@@ -38,91 +34,45 @@ def add_document_chunks(
     chunks: List[str]
 ) -> int:
     """
-    Embeds and stores document chunks in ChromaDB with metadata.
+    Converts text chunks into LangChain Document objects and adds them
+    to the LangChain Chroma vector store.
     """
-    ids: List[str] = []
-    documents: List[str] = []
-    metadatas: List[Dict[str, str]] = []
-    embeddings: List[List[float]] = []
-
+    documents: List[Document] = []
     for index, chunk in enumerate(chunks):
         chunk_id = hashlib.sha256(
             f"{filename}-{index}-{chunk}".encode("utf-8")
         ).hexdigest()
+        doc = Document(
+            page_content=chunk,
+            metadata={
+                "filename": filename,
+                "role": role,
+                "chunk_index": str(index),
+                "chunk_id": chunk_id
+            }
+        )
+        documents.append(doc)
 
-        embedding = create_embedding(chunk)
-
-        ids.append(chunk_id)
-        documents.append(chunk)
-        metadatas.append({
-            "filename": filename,
-            "role": role,
-            "chunk_index": str(index)
-        })
-        embeddings.append(embedding)
-
-    collection.add(
-        ids=ids,
-        documents=documents,
-        metadatas=metadatas,
-        embeddings=embeddings
-    )
+    add_documents_to_vectorstore(documents)
     return len(chunks)
 
 
 def list_indexed_documents() -> Dict[str, Any]:
     """
-    Summarizes all indexed documents in the vector store.
+    Lists indexed documents from the LangChain vector store.
     """
-    results = collection.get(include=["metadatas"])
-    metadatas = results.get("metadatas") or []
-
-    doc_summary: Dict[str, Dict[str, Any]] = {}
-    for meta in metadatas:
-        fname = meta.get("filename", "unknown")
-        role = meta.get("role", "student")
-        if fname not in doc_summary:
-            doc_summary[fname] = {"filename": fname, "roles": set(), "chunk_count": 0}
-        doc_summary[fname]["roles"].add(role)
-        doc_summary[fname]["chunk_count"] += 1
-
-    formatted_docs = [
-        {
-            "filename": info["filename"],
-            "roles": sorted(list(info["roles"])),
-            "chunk_count": info["chunk_count"]
-        }
-        for info in doc_summary.values()
-    ]
-
-    return {
-        "total_chunks": collection.count(),
-        "unique_documents_count": len(formatted_docs),
-        "documents": formatted_docs
-    }
+    return lc_list_documents()
 
 
 def delete_document_by_filename(filename: str) -> int:
     """
-    Deletes all chunks belonging to a document from ChromaDB.
+    Deletes document chunks using LangChain vector store methods.
     """
-    # Fetch chunk IDs with this filename
-    existing = collection.get(
-        where={"filename": filename},
-        include=["metadatas"]
-    )
-    ids_to_delete = existing.get("ids", [])
-    if ids_to_delete:
-        collection.delete(ids=ids_to_delete)
-    return len(ids_to_delete)
+    return lc_delete_document(filename)
 
 
 def clear_all_documents() -> int:
     """
-    Clears all documents and resets the ChromaDB collection.
+    Purges all documents from the LangChain vector store.
     """
-    global collection
-    count = collection.count()
-    chroma_client.delete_collection("secure_rag_documents")
-    collection = chroma_client.get_or_create_collection(name="secure_rag_documents")
-    return count
+    return lc_clear_documents()

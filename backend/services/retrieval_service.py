@@ -1,45 +1,30 @@
 from typing import Tuple, List, Dict, Any
-from services.vector_service import collection, create_embedding
+from langchain_core.documents import Document
+from langchain_rag.vectorstore import get_rbac_retriever
 
 
-# ============================================================
-# RETRIEVAL (ROLE-BASED ACCESS CONTROL)
-# ============================================================
+def retrieve_langchain_documents(
+    question: str,
+    role: str,
+    top_k: int = 5
+) -> List[Document]:
+    """
+    Retrieves LangChain Document chunks enforcing Role-Based Access Control (RBAC).
+    """
+    retriever = get_rbac_retriever(role=role, top_k=top_k)
+    return retriever.invoke(question)
+
+
 def retrieve_documents(
     question: str,
     role: str,
     top_k: int = 5
 ) -> Tuple[List[str], List[Dict[str, Any]]]:
     """
-    Retrieves matching document chunks from ChromaDB.
-
-    ACCESS CONTROL:
-    - Student can only retrieve student documents.
-    - Admin can retrieve all documents.
-
-    IMPORTANT:
-    This authorization happens in Python.
-    We do NOT ask the LLM to decide access.
-    Preserves exact logic from original main.py.
+    Retrieves documents from LangChain Chroma vector store, returning raw texts and metadatas.
+    Preserves signature for router compatibility.
     """
-    query_embedding = create_embedding(question)
-
-    if role == "admin":
-        result = collection.query(
-            query_embeddings=[query_embedding],
-            n_results=top_k
-        )
-    else:
-        result = collection.query(
-            query_embeddings=[query_embedding],
-            n_results=top_k,
-            where={
-                "role": "student"
-            }
-        )
-
-    documents = result.get("documents", [[]])[0]
-    metadatas = result.get("metadatas", [[]])[0]
-
+    docs = retrieve_langchain_documents(question, role, top_k)
+    documents = [doc.page_content for doc in docs]
+    metadatas = [doc.metadata for doc in docs]
     return documents, metadatas
-

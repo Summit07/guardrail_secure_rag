@@ -1,40 +1,25 @@
-import re
 from pathlib import Path
 from typing import List
-from pypdf import PdfReader
-from fastapi import HTTPException
+from langchain_rag.loaders import (
+    load_and_extract_text,
+    split_raw_text,
+    load_and_split_document
+)
 
 
 # ============================================================
-# TEXT EXTRACTION
+# TEXT EXTRACTION (Powered by LangChain Document Loaders)
 # ============================================================
 def extract_text(file_path: Path) -> str:
     """
-    Extracts plain text from a supported document file (.pdf or .txt).
-    Preserves exact behavior from original implementation.
+    Extracts text using LangChain Document Loaders (PyPDFLoader, TextLoader).
     """
-    if file_path.suffix.lower() == ".pdf":
-        reader = PdfReader(str(file_path))
-        pages = []
-        for page in reader.pages:
-            text = page.extract_text()
-            if text:
-                pages.append(text)
-        return "\n".join(pages)
-    elif file_path.suffix.lower() == ".txt":
-        return file_path.read_text(
-            encoding="utf-8",
-            errors="ignore"
-        )
-    else:
-        raise HTTPException(
-            status_code=400,
-            detail="Only PDF and TXT files are supported."
-        )
+    text, _ = load_and_extract_text(file_path)
+    return text
 
 
 # ============================================================
-# TEXT CHUNKING
+# TEXT CHUNKING (Powered by LangChain RecursiveCharacterTextSplitter)
 # ============================================================
 def chunk_text(
     text: str,
@@ -42,27 +27,6 @@ def chunk_text(
     overlap: int = 150
 ) -> List[str]:
     """
-    Splits text into overlapping chunks.
-    Preserves exact sliding window algorithm from original implementation.
+    Splits text into chunks using LangChain RecursiveCharacterTextSplitter.
     """
-    text = re.sub(r"\s+", " ", text).strip()
-    chunks = []
-    start = 0
-
-    while start < len(text):
-        end = start + chunk_size
-        chunk = text[start:end]
-
-        if chunk.strip():
-            chunks.append(chunk.strip())
-
-        start = end - overlap
-
-        if start < 0:
-            start = 0
-
-        if end >= len(text):
-            break
-
-    return chunks
-
+    return split_raw_text(text=text, chunk_size=chunk_size, chunk_overlap=overlap)

@@ -5,3 +5,8 @@ openai                      # OpenAI
 chromadb                    # VectorDB
 pypdf                       # read data from pdf
 python-dotenv               # read .env file
+langchain                   # LangChain Framework
+langchain-core              # LangChain LCEL & Runnables
+langchain-community         # LangChain Document Loaders & Integrations
+langchain-openai            # LangChain OpenAI Chat & Embeddings
+langchain-chroma            # LangChain Chroma Vector Store
